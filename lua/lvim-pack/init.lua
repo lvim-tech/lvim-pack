@@ -197,15 +197,15 @@ function M.load_plugin(name, reason)
     return true
 end
 
---- A plugin's own `requires` is readable only once it is on disk, so after a clone the graph is resolved again: the load order
---- takes it (the registered specs are these same tables), and a repo nobody declared is installed now.
+--- A plugin's manifest is readable only once it is on disk, so after a clone the bundle and the graph are expanded again: the
+--- load order takes it (the registered specs are these same tables), and a repo nobody declared is installed now.
 ---@param modules table<string, table|false>
 ---@return nil
 local function resolve_cloned(modules)
     local more = true
     while more do
         deps.forget()
-        deps.resolve(modules)
+        deps.resolve(deps.bundle(modules))
         local add = {}
         for repo, spec in pairs(modules) do
             local name = repo:match("([^/]+)$")

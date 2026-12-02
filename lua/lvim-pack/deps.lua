@@ -68,6 +68,31 @@ local function read_pack_manifest(repo, spec)
     return manifests[base] or nil
 end
 
+--- Repo basename → the name its Lua module has, from every manifest that states it (`modules` in the umbrella's pack.lua).
+---@param modules table<string, table|false>
+---@return table<string, string>
+local function aliases(modules)
+    local map = {}
+    for repo, spec in pairs(modules) do
+        if type(spec) == "table" then
+            local manifest = read_pack_manifest(repo, spec)
+            for name, mod in pairs(manifest and manifest.modules or {}) do
+                map[name] = mod
+            end
+        end
+    end
+    return map
+end
+
+--- The name a repo is known by: its basename, or the module name a manifest states for it.
+---@param map table<string, string>
+---@param repo string
+---@return string
+local function module_name(map, repo)
+    local name = repo:match("([^/]+)$") or repo
+    return map[name] or name
+end
+
 --- DISTRIBUTION expansion: for every module that ships its own `pack.lua` (an umbrella like lvim-nvim), ensure
 --- each plugin it lists is registered so the package manager installs it — WITHOUT making it a load-order
 --- dependency (so each still loads on its own spec / lazy triggers). A plugin the user ALREADY declared (top
@@ -83,13 +108,22 @@ function M.bundle(modules)
             roots[#roots + 1] = repo
         end
     end
+    -- What the host already declared (a disabled entry included), by module name: a renamed repo listed here and declared
+    -- there under its old name is ONE plugin, and a second clone of it would shadow the first on the runtimepath.
+    local map = aliases(modules)
+    local declared = {}
+    for repo in pairs(modules) do
+        declared[module_name(map, repo)] = true
+    end
     for _, repo in ipairs(roots) do
         local manifest = read_pack_manifest(repo, modules[repo])
         local deps = manifest and manifest.dependencies
         if type(deps) == "table" then
             for _, dep in ipairs(deps) do
                 local drepo = type(dep) == "string" and dep or (type(dep) == "table" and dep[1] or nil)
-                if drepo and modules[drepo] == nil then
+                local name = drepo and module_name(map, drepo)
+                if name and not declared[name] then
+                    declared[name] = true
                     -- Install-only: register it so vim.pack clones it. NOT added to any `dependencies` list,
                     -- so it loads on its own (lazy) spec — its config is the user's to add.
                     modules[drepo] = { bundled = true, bundled_by = repo }
@@ -119,22 +153,6 @@ local function normalize(dep)
     return nil, {}
 end
 
---- Repo basename → the name its Lua module has, from every manifest that states it (`modules` in the umbrella's pack.lua).
----@param modules table<string, table|false>
----@return table<string, string>
-local function aliases(modules)
-    local map = {}
-    for repo, spec in pairs(modules) do
-        if type(spec) == "table" then
-            local manifest = read_pack_manifest(repo, spec)
-            for name, mod in pairs(manifest and manifest.modules or {}) do
-                map[name] = mod
-            end
-        end
-    end
-    return map
-end
-
 --- Append a plugin's OWN hard dependencies (`requires` in its pack.lua) to the spec's `dependencies`. What the spec already
 --- lists stays first and stays authoritative. A repo the host declared under its module name (lvim-picker for
 --- lvim-fuzzy-picker) is that entry, not a second plugin.
@@ -149,25 +167,21 @@ local function add_requires(modules, map, repo, spec)
         return
     end
     local listed, list = {}, {}
-    local function base(name)
-        name = name:match("([^/]+)$") or name
-        return map[name] or name
-    end
     for _, dep in ipairs(spec.dependencies or {}) do
         local drepo = normalize(dep)
         if drepo then
-            listed[base(drepo)] = true
+            listed[module_name(map, drepo)] = true
         end
         list[#list + 1] = dep
     end
     for _, dep in ipairs(requires) do
-        local name = base(dep)
+        local name = module_name(map, dep)
         if not listed[name] then
             listed[name] = true
             local key = dep
             if modules[key] == nil then
                 for other in pairs(modules) do
-                    if base(other) == name then
+                    if module_name(map, other) == name then
                         key = other
                         break
                     end

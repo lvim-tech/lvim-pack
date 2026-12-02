@@ -233,3 +233,21 @@ it("a manifest that appears after a pass is seen once the read ones are forgotte
     resolved(mods)
     eq({ "o/lvim-b" }, mods["o/lvim-a"].dependencies, "the second pass after a first install")
 end)
+
+it("a renamed repo the host declared under its module name is not bundled again", function()
+    local umbrella = checkout(
+        "lvim-u",
+        'return { modules = { ["lvim-fuzzy-picker"] = "lvim-picker" }, dependencies = { "o/lvim-fuzzy-picker" } }'
+    )
+    local mods = deps.bundle({ ["o/lvim-u"] = { dir = umbrella }, ["o/lvim-picker"] = {} })
+    eq(nil, mods["o/lvim-fuzzy-picker"], "a second clone would shadow the first")
+end)
+
+it("a bundled plugin the host disabled under its module name stays out", function()
+    local umbrella = checkout(
+        "lvim-u",
+        'return { modules = { ["lvim-fuzzy-nvim"] = "lvim-fuzzy" }, dependencies = { "o/lvim-fuzzy-nvim" } }'
+    )
+    local mods = deps.bundle({ ["o/lvim-u"] = { dir = umbrella }, ["o/lvim-fuzzy"] = false })
+    eq(nil, mods["o/lvim-fuzzy-nvim"])
+end)

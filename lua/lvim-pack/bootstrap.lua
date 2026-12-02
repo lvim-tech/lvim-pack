@@ -75,6 +75,25 @@ function M.done()
     end
 end
 
+--- Leave a plain clone as `vim.pack` would: detached, at the pinned revision when there is one. `vim.pack` never moves a
+--- checkout that already exists, so without this it stays on its branch, off the pin and out of step with the lockfile.
+---@param name string
+---@param dir string
+---@return nil
+function M.settle(name, dir)
+    if vim.fn.isdirectory(dir .. "/.git") == 0 then
+        return
+    end
+    local ok, ref = pcall(config.pin, name)
+    if ok and type(ref) == "string" then
+        vim.fn.system({ "git", "-C", dir, "checkout", "--quiet", "--detach", ref })
+        if vim.v.shell_error == 0 then
+            return
+        end
+    end
+    vim.fn.system({ "git", "-C", dir, "checkout", "--quiet", "--detach" })
+end
+
 --- Clone whatever of `config.bootstrap` is missing, then `packadd` all of it.
 ---@param modules table<string, table|false>  the spec table (to honour `dir=` dev checkouts)
 ---@return boolean cloned  something was actually fetched — i.e. this is a first run
@@ -108,6 +127,7 @@ function M.run(modules)
                 tr.log("bootstrap: clone %s", m.name)
             end
             pcall(vim.fn.system, { "git", "clone", "--filter=blob:none", config.github .. m.repo, opt .. m.name })
+            M.settle(m.name, opt .. m.name)
         end
     end
 
