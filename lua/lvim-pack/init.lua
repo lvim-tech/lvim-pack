@@ -204,6 +204,7 @@ end
 local function resolve_cloned(modules)
     local more = true
     while more do
+        deps.forget()
         deps.resolve(modules)
         local add = {}
         for repo, spec in pairs(modules) do

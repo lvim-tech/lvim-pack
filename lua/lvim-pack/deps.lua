@@ -27,9 +27,16 @@
 
 local M = {}
 
--- Manifests read during one pass, by checkout (false: it has none). A pass starts it over, so a plugin cloned since is seen.
+-- Manifests read so far, by checkout (false: it has none), shared by `bundle` and `resolve` so each is read once a start.
+-- `M.forget` starts it over after a clone, when a manifest may have appeared.
 ---@type table<string, table|false>
 local manifests = {}
+
+--- Drop the manifests read so far: what was not on disk may be now.
+---@return nil
+function M.forget()
+    manifests = {}
+end
 
 --- Load a module's OWN distribution manifest (`lua/<name>/pack.lua`) from its plugin directory, if present.
 --- A dir= (dev) plugin is read from its checkout; an installed plugin from the package opt dir. Returns the
@@ -179,7 +186,6 @@ end
 ---@param modules table<string, table|false>
 ---@return table<string, table|false>
 function M.resolve(modules)
-    manifests = {}
     local seen = {}
     local map = aliases(modules)
 
