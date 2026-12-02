@@ -127,4 +127,45 @@ for _, p in ipairs(plugins) do
     end
 end
 
-io.write(vim.json.encode({ plugins = result, cycles = cycles, demoted = demoted }), "\n")
+-- A hard dependency (`requires` in the plugin's pack.lua) is required plainly. This lists every one a pcall can swallow, whether the
+-- pcall is on the same line or a `pcall(function() … end)` block around it. The two below are deliberate.
+local ALLOWED = {
+    ["lvim-installer/lua/lvim-installer/bootstrap.lua"] = "lvim-pkg", -- runs on a first install, before lvim-pkg is cloned
+    ["lvim-fuzzy-picker/lua/lvim-picker/build/actions.lua"] = "lvim-ui", -- re-raised with error()
+}
+local swallowed = {}
+for _, p in ipairs(plugins) do
+    local manifest = vim.fn.glob(root .. "/" .. p .. "/lua/*/pack.lua", true, true)[1]
+    local hard = {}
+    for _, repo in ipairs(manifest and dofile(manifest).requires or {}) do
+        hard[repo:match("([^/]+)$")] = true
+    end
+    local files = vim.fs.find(function(n)
+        return n:match("%.lua$") ~= nil and n ~= "health.lua"
+    end, { path = root .. "/" .. p .. "/lua", type = "file", limit = math.huge })
+    for _, file in ipairs(files) do
+        local rel, block, number = file:sub(#root + 2), nil, 0
+        for line in io.lines(file) do
+            number = number + 1
+            local code = line:match("^%s*%-%-") and "" or line
+            local indent = #code:match("^%s*")
+            if block and indent <= block and code:match("^%s*end") then
+                block = nil
+            end
+            -- `pcall(require("x").fn, …)` is not one: the require runs before the pcall and raises
+            local inline = code:match("pcall%s*%(%s*require%s*,") or code:match("pcall%s*%(function.*require")
+            if inline or block then
+                local mod = code:match("require[%s%(,]*[\"']([%w_%-]+)")
+                local dep = mod and (owner[mod] or THIRD[mod])
+                if dep and dep ~= p and hard[dep] and ALLOWED[rel] ~= dep then
+                    swallowed[#swallowed + 1] = rel .. ":" .. number .. " " .. dep
+                end
+            end
+            if not block and code:match("pcall%s*%(function%s*%(%s*%)%s*$") then
+                block = indent
+            end
+        end
+    end
+end
+
+io.write(vim.json.encode({ plugins = result, cycles = cycles, demoted = demoted, swallowed = swallowed }), "\n")
