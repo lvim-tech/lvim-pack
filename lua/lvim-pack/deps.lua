@@ -27,6 +27,10 @@
 
 local M = {}
 
+-- Manifests read during one pass, by checkout (false: it has none). A pass starts it over, so a plugin cloned since is seen.
+---@type table<string, table|false>
+local manifests = {}
+
 --- Load a module's OWN distribution manifest (`lua/<name>/pack.lua`) from its plugin directory, if present.
 --- A dir= (dev) plugin is read from its checkout; an installed plugin from the package opt dir. Returns the
 --- table it exports, or nil (no manifest / unreadable / not on disk yet — e.g. first install before clone).
@@ -39,12 +43,22 @@ local function read_pack_manifest(repo, spec)
         return nil
     end
     local base = spec.dir or (vim.fn.stdpath("data") .. "/site/pack/core/opt/" .. name)
+    local known = manifests[base]
+    if known ~= nil then
+        return known or nil
+    end
+    manifests[base] = false
     local file = base .. "/lua/" .. name .. "/pack.lua"
-    if vim.fn.filereadable(file) ~= 1 then
-        return nil
+    if not vim.uv.fs_stat(file) then
+        -- A repo whose Lua module is not named like it (lvim-fuzzy-picker → lua/lvim-picker). Only the lvim set is searched.
+        file = name:match("^lvim%-") and vim.fn.glob(base .. "/lua/*/pack.lua", true, true)[1] or nil
+        if not file then
+            return nil
+        end
     end
     local ok, manifest = pcall(dofile, file)
-    return (ok and type(manifest) == "table") and manifest or nil
+    manifests[base] = (ok and type(manifest) == "table") and manifest or false
+    return manifests[base] or nil
 end
 
 --- DISTRIBUTION expansion: for every module that ships its own `pack.lua` (an umbrella like lvim-nvim), ensure
@@ -98,18 +112,83 @@ local function normalize(dep)
     return nil, {}
 end
 
---- Expand every spec's `dependencies` into top-level module entries (recursively).
+--- Repo basename → the name its Lua module has, from every manifest that states it (`modules` in the umbrella's pack.lua).
+---@param modules table<string, table|false>
+---@return table<string, string>
+local function aliases(modules)
+    local map = {}
+    for repo, spec in pairs(modules) do
+        if type(spec) == "table" then
+            local manifest = read_pack_manifest(repo, spec)
+            for name, mod in pairs(manifest and manifest.modules or {}) do
+                map[name] = mod
+            end
+        end
+    end
+    return map
+end
+
+--- Append a plugin's OWN hard dependencies (`requires` in its pack.lua) to the spec's `dependencies`. What the spec already
+--- lists stays first and stays authoritative. A repo the host declared under its module name (lvim-picker for
+--- lvim-fuzzy-picker) is that entry, not a second plugin.
+---@param modules table<string, table|false>
+---@param map table<string, string>
+---@param repo string
+---@param spec table
+local function add_requires(modules, map, repo, spec)
+    local manifest = read_pack_manifest(repo, spec)
+    local requires = manifest and manifest.requires
+    if type(requires) ~= "table" or #requires == 0 then
+        return
+    end
+    local listed, list = {}, {}
+    local function base(name)
+        name = name:match("([^/]+)$") or name
+        return map[name] or name
+    end
+    for _, dep in ipairs(spec.dependencies or {}) do
+        local drepo = normalize(dep)
+        if drepo then
+            listed[base(drepo)] = true
+        end
+        list[#list + 1] = dep
+    end
+    for _, dep in ipairs(requires) do
+        local name = base(dep)
+        if not listed[name] then
+            listed[name] = true
+            local key = dep
+            if modules[key] == nil then
+                for other in pairs(modules) do
+                    if base(other) == name then
+                        key = other
+                        break
+                    end
+                end
+            end
+            if modules[key] ~= false then
+                list[#list + 1] = key
+            end
+        end
+    end
+    spec.dependencies = list
+end
+
+--- Expand every spec's `dependencies` (and each plugin's own `requires`) into top-level module entries (recursively).
 --- Mutates and returns `modules` (repo → spec). Cycle-safe.
 ---@param modules table<string, table|false>
 ---@return table<string, table|false>
 function M.resolve(modules)
+    manifests = {}
     local seen = {}
+    local map = aliases(modules)
 
     local function visit(repo, spec)
         if seen[repo] or type(spec) ~= "table" then
             return
         end
         seen[repo] = true
+        add_requires(modules, map, repo, spec)
         local deps = spec.dependencies
         if type(deps) ~= "table" or #deps == 0 then
             return

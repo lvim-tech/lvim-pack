@@ -180,3 +180,46 @@ it("bundling and resolving compose, in that order", function()
     eq(true, mods["o/child"].dependency)
     eq(nil, mods["o/bundled"].dependency)
 end)
+
+describe("lvim-pack: a plugin's own requires")
+
+--- A throwaway checkout of `module` with the given pack.lua body.
+local function checkout(module, body)
+    local dir = vim.fn.tempname()
+    vim.fn.mkdir(dir .. "/lua/" .. module, "p")
+    vim.fn.writefile({ body }, dir .. "/lua/" .. module .. "/pack.lua")
+    return dir
+end
+
+it("requires are installed and loaded first, after what the spec lists", function()
+    local dir = checkout("lvim-a", 'return { requires = { "o/lvim-c", "o/lvim-b" }, optional = { "o/lvim-z" } }')
+    local mods = resolved({ ["o/lvim-a"] = { dir = dir, dependencies = { "o/lvim-b" } } })
+    eq({ "o/lvim-b", "o/lvim-c" }, mods["o/lvim-a"].dependencies)
+    truthy(mods["o/lvim-c"], "installable")
+    eq(nil, mods["o/lvim-z"], "an optional plugin is never installed for this one's sake")
+end)
+
+it("a renamed repo is the entry the host declared under its module name", function()
+    local umbrella = checkout("lvim-u", 'return { modules = { ["lvim-fuzzy-picker"] = "lvim-picker" } }')
+    local dir = checkout("lvim-a", 'return { requires = { "o/lvim-fuzzy-picker" } }')
+    local mods = resolved({
+        ["o/lvim-u"] = { dir = umbrella },
+        ["o/lvim-a"] = { dir = dir },
+        ["o/lvim-picker"] = {},
+    })
+    eq({ "o/lvim-picker" }, mods["o/lvim-a"].dependencies)
+    eq(nil, mods["o/lvim-fuzzy-picker"], "no second copy")
+end)
+
+it("a dependency the host disabled stays disabled", function()
+    local dir = checkout("lvim-a", 'return { requires = { "o/lvim-b" } }')
+    local mods = resolved({ ["o/lvim-a"] = { dir = dir }, ["o/lvim-b"] = false })
+    eq(false, mods["o/lvim-b"])
+    eq({}, mods["o/lvim-a"].dependencies)
+end)
+
+it("running it twice changes nothing", function()
+    local dir = checkout("lvim-a", 'return { requires = { "o/lvim-b" } }')
+    local mods = resolved(resolved({ ["o/lvim-a"] = { dir = dir } }))
+    eq({ "o/lvim-b" }, mods["o/lvim-a"].dependencies)
+end)

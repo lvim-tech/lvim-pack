@@ -197,6 +197,34 @@ function M.load_plugin(name, reason)
     return true
 end
 
+--- A plugin's own `requires` is readable only once it is on disk, so after a clone the graph is resolved again: the load order
+--- takes it (the registered specs are these same tables), and a repo nobody declared is installed now.
+---@param modules table<string, table|false>
+---@return nil
+local function resolve_cloned(modules)
+    local more = true
+    while more do
+        deps.resolve(modules)
+        local add = {}
+        for repo, spec in pairs(modules) do
+            local name = repo:match("([^/]+)$")
+            if spec ~= false and not state.meta[name] then
+                state.meta[name] = { repo = repo, spec = spec, lazy = false }
+                if spec.dir then
+                    rtp.add_dir(spec.dir)
+                else
+                    local ok, ref = pcall(config.pin, name)
+                    add[#add + 1] = { src = config.github .. repo, name = name, version = spec.commit or (ok and ref) or nil }
+                end
+            end
+        end
+        more = #add > 0
+        if more then
+            vim.pack.add(add, { load = false, confirm = false })
+        end
+    end
+end
+
 --- Register and load every plugin.
 ---@return nil
 function M.load()
@@ -367,6 +395,9 @@ function M.load()
     if #pack_specs > 0 then
         local opt_dir = vim.fn.stdpath("data") .. "/site/pack/core/opt/"
         trace("install: %d specs to consider", #pack_specs)
+        local fresh = vim.iter(pack_specs):any(function(s)
+            return vim.fn.isdirectory(opt_dir .. s.name) == 0
+        end)
         reconcile_lock(pack_specs)
 
         building_via_installer = true
@@ -420,6 +451,9 @@ function M.load()
             pcall(vim.pack.add, pack_specs, { load = false, confirm = false })
         end
         bootstrap.done()
+        if fresh then
+            resolve_cloned(modules)
+        end
     end
 
     bootstrap.done()
