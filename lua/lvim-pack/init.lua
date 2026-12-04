@@ -517,9 +517,9 @@ function M.load()
         end,
     })
 
-    -- Help tags for what vim.pack never writes them for (dev checkouts, plain clones). Off the hot path;
-    -- a plugin whose tags are current costs a few stats.
-    vim.schedule(function()
+    -- Help tags for what vim.pack never writes them for (dev checkouts, plain clones). Nothing at startup
+    -- needs them, so they wait with the build sweep instead of competing with the first screen.
+    vim.defer_fn(function()
         local dirs = {}
         for name, m in pairs(state.meta) do
             dirs[#dirs + 1] = m.spec.dir or (vim.fn.stdpath("data") .. "/site/pack/core/opt/" .. name)
@@ -544,7 +544,7 @@ function M.load()
             vim.notify("lvim-pack: no help index — " .. index_err, vim.log.levels.WARN)
         end
         trace("help tags: done")
-    end)
+    end, config.ensure_builds_delay)
 
     -- Self-heal native builds without manual steps: run any build hook whose marker is missing or
     -- stale. Deferred off the hot path.

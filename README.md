@@ -159,7 +159,7 @@ early still gets an honest number instead of nothing.
 ## Help tags
 
 `vim.pack` writes `doc/tags` only for a plugin it checks out itself, so a `dir=` checkout — or a copy cloned
-with plain `git` — would be unknown to `:help`. After loading, the loader writes the tags of every registered
+with plain `git` — would be unknown to `:help`. Shortly after startup (with the build sweep, `ensure_builds_delay`), the loader writes the tags of every registered
 plugin whose `doc/` has none, or has a help file newer than them. A help file `:helptags` rejects (a duplicate
 tag, say) is reported with a warning.
 
