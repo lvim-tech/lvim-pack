@@ -156,6 +156,17 @@ require("lvim-pack").remote_sync(uri, opts, cb) -- mirror the dir= plugins to a 
 `UIEnter`. Asked before that moment it answers with the live elapsed time, so a dashboard painting
 early still gets an honest number instead of nothing.
 
+## Help tags
+
+`vim.pack` writes `doc/tags` only for a plugin it checks out itself, so a `dir=` checkout — or a copy cloned
+with plain `git` — would be unknown to `:help`. After loading, the loader writes the tags of every registered
+plugin whose `doc/` has none, or has a help file newer than them. A help file `:helptags` rejects (a duplicate
+tag, say) is reported with a warning.
+
+A plugin still waiting for its trigger is not on the runtimepath, so `:help` would not search it. Its tags are
+gathered into an index under `stdpath("data")/lvim-pack/help`, which is on the runtimepath: its manual opens
+without the plugin being loaded. A checkout should list `doc/tags` in its `.gitignore`.
+
 ## Mirroring the plugins to a server
 
 Neovim's `:connect ssh://` copies the **config** to the server and leaves the plugins to the plugin

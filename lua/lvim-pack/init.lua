@@ -27,6 +27,7 @@ local build = require("lvim-pack.build")
 local config = require("lvim-pack.config")
 local deps = require("lvim-pack.deps")
 local load = require("lvim-pack.load")
+local help = require("lvim-pack.help")
 local rtp = require("lvim-pack.rtp")
 local state = require("lvim-pack.state")
 
@@ -515,6 +516,35 @@ function M.load()
             end, config.very_lazy_delay)
         end,
     })
+
+    -- Help tags for what vim.pack never writes them for (dev checkouts, plain clones). Off the hot path;
+    -- a plugin whose tags are current costs a few stats.
+    vim.schedule(function()
+        local dirs = {}
+        for name, m in pairs(state.meta) do
+            dirs[#dirs + 1] = m.spec.dir or (vim.fn.stdpath("data") .. "/site/pack/core/opt/" .. name)
+        end
+        table.sort(dirs)
+        local _, failed = help.refresh(dirs)
+        for dir, err in pairs(failed) do
+            vim.notify(("lvim-pack: no help tags for %s — %s"):format(dir, err), vim.log.levels.WARN)
+        end
+        -- what is not on the runtimepath yet is found through the loader's own index
+        local searched = {}
+        for _, path in ipairs(vim.api.nvim_list_runtime_paths()) do
+            searched[vim.uv.fs_realpath(path) or path] = true
+        end
+        local index = vim.fn.stdpath("data") .. "/lvim-pack/help"
+        local ok, index_err = help.index(index, dirs, function(dir)
+            return searched[vim.uv.fs_realpath(dir) or dir] == true
+        end)
+        if ok then
+            vim.opt.rtp:append(index)
+        else
+            vim.notify("lvim-pack: no help index — " .. index_err, vim.log.levels.WARN)
+        end
+        trace("help tags: done")
+    end)
 
     -- Self-heal native builds without manual steps: run any build hook whose marker is missing or
     -- stale. Deferred off the hot path.

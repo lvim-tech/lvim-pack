@@ -14,6 +14,7 @@ CONTENTS                                                   *lvim-pack-contents*
     7. Plugin specs .......................... |lvim-pack-spec|
     8. Health ................................ |lvim-pack-health|
     9. Mirroring to a server ................. |lvim-pack-remote|
+   10. Help tags .......................... |lvim-pack-help-tags|
 
 ==============================================================================
 1. INTRODUCTION                                        *lvim-pack-introduction*
@@ -272,5 +273,22 @@ recorded on the server, and the next sync skips rsync when it matches.
 
 On the server end, `remote_clipboard` ("osc52") makes yank and put go through
 OSC 52 to the terminal the UI runs in, unless `g:clipboard` is already set.
+
+
+==============================================================================
+10. HELP TAGS                                            *lvim-pack-help-tags*
+
+`vim.pack` writes `doc/tags` only for a plugin it checks out itself, so a
+`dir=` checkout — or a copy cloned with plain `git` — would be unknown to
+|:help|. After loading, the loader writes the tags of every registered plugin
+whose `doc/` has none, or has a help file newer than them. A help file
+|:helptags| rejects (a duplicate tag, say) is reported with a warning.
+
+A plugin still waiting for its trigger is not on the runtimepath, so |:help|
+would not search it. Its tags are gathered into an index under
+`stdpath("data")/lvim-pack/help`, which is on the runtimepath: its manual
+opens without the plugin being loaded.
+
+A checkout should list `doc/tags` in its `.gitignore`.
 
 vim:tw=78:ts=8:noet:ft=help:norl:
