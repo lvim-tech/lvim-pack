@@ -102,13 +102,11 @@ require("lvim-pack").setup({
     -- passed in; the loader freezes the measurement at UIEnter and serves it through `stats()`.
     start_time = nil,
 
-    -- Built-in Vim plugins that cost startup and are not used (netrw is deliberately absent).
+    -- Built-in Vim plugins that cost startup and are not used (netrw is deliberately absent: replacing it is the host's decision).
     disabled_builtins = {
         "loaded_gzip",
         "loaded_tarPlugin",
-        "loaded_2html_plugin",
         "loaded_tutor_mode_plugin",
-        "loaded_zipPlugin",
     },
 
     very_lazy_delay = 50, -- ms after UIEnter before `User VeryLazy` fires

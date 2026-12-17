@@ -63,14 +63,12 @@ local M = {
     -- plugin is not loaded yet at that moment), so it is passed in rather than measured here.
     start_time = nil,
 
-    -- Built-in Vim plugins that cost startup and are not used. netrw is deliberately absent — it
-    -- is used.
+    -- Built-in Vim plugins that cost startup and are not used. netrw is deliberately absent: whether
+    -- it is replaced is the host's decision.
     disabled_builtins = {
         "loaded_gzip",
         "loaded_tarPlugin",
-        "loaded_2html_plugin",
         "loaded_tutor_mode_plugin",
-        "loaded_zipPlugin",
     },
 
     very_lazy_delay = 50,
