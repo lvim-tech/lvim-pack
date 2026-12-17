@@ -20,14 +20,14 @@ local M = {}
 function M.check()
     health.start("lvim-pack")
 
-    -- 0.12, not 0.11: `vim.pack` is what this loader is built on, and 0.11 does not have it.
+    -- The set's floor, 0.13 (`vim.pack`, which this loader is built on, arrived in 0.12).
     -- `has()` rather than `vim.version.ge`, because a nightly calls itself `0.13.0-dev` and semver
     -- sorts a pre-release BELOW its release, so a version compare would reject the very build this
     -- is developed on.
-    if vim.fn.has("nvim-0.12") == 1 then
+    if vim.fn.has("nvim-0.13") == 1 then
         health.ok("Neovim " .. tostring(vim.version()))
     else
-        health.error("Neovim 0.12 or newer is required (vim.pack)")
+        health.error("Neovim 0.13 or newer is required (vim.pack)")
     end
 
     if vim.pack ~= nil then
