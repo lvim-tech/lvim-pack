@@ -13,6 +13,7 @@
 ---@module "lvim-pack.build"
 
 local config = require("lvim-pack.config")
+local progress = require("lvim-pack.progress")
 local state = require("lvim-pack.state")
 
 local M = {}
@@ -188,7 +189,11 @@ function M.run(name, build, dir, on_done, opts)
     local slow = (type(build) == "string" and build:sub(1, 1) ~= ":")
         or (type(build) == "function" and debug.getinfo(build, "u").nparams >= 1)
     local say = slow and config.build_notify ~= false and not (opts and opts.quiet)
-    if say then
+    -- A panel that stays while it builds (lvim-hud), else a message at the start and one at the end.
+    local panel = say and progress.available()
+    if panel then
+        progress.begin(name)
+    elseif say then
         vim.notify("lvim-pack: building " .. name .. "…", vim.log.levels.INFO)
     end
 
@@ -209,9 +214,12 @@ function M.run(name, build, dir, on_done, opts)
                     pcall(vim.fn.delete, dir .. "/" .. config.build_marker)
                 end
             end
+            if panel then
+                progress.finish(name, ok, err)
+            end
             if not ok then
                 vim.notify("lvim-pack: build failed for " .. name .. ": " .. tostring(err), vim.log.levels.WARN)
-            elseif say then
+            elseif say and not panel then
                 vim.notify("lvim-pack: built " .. name, vim.log.levels.INFO)
             end
             if on_done then
@@ -372,6 +380,11 @@ function M.rebuild(names, on_done)
         end
     else
         queue = all
+    end
+    if progress.available() then
+        for _, name in ipairs(queue) do
+            progress.queue(name)
+        end
     end
     local i = 0
     local function step()

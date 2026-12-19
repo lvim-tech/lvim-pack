@@ -122,6 +122,9 @@ require("lvim-pack").setup({
     -- Say "building <plugin>…" / "built <plugin>" around a slow build (a shell command, an
     -- async hook). A failure is reported either way; the installer panel shows its own progress.
     build_notify = true,
+    -- With lvim-hud, the running builds are ONE panel (a spinner each, a tick or a cross when done, "queued" for the
+    -- ones waiting) that stays while they run and clears a few seconds after the last. false: the plain messages.
+    build_progress = true,
     -- On the server end of :connect ssh://, yank and put go through OSC 52 to the terminal the
     -- UI runs in (your clipboard), unless you set g:clipboard yourself. false leaves it alone.
     remote_clipboard = "osc52",

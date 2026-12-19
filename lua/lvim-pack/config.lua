@@ -18,6 +18,7 @@
 ---@field start_time integer|nil  `vim.uv.hrtime()` taken at process start, for `stats()`
 ---@field disabled_builtins string[]  load-guard globals set to 1 before anything loads
 ---@field very_lazy_delay integer  ms after UIEnter before the VeryLazy event fires
+---@field build_progress boolean  show the running builds in one lvim-hud panel that stays while they run (false: plain messages)
 ---@field replay boolean  after VeryLazy, give the files already open the read events its plugins registered too late for
 ---@field ensure_builds_delay integer  ms after startup before pending builds are swept
 ---@field build_notify boolean  say when a slow build (shell / async hook) starts and is done; a failure is always reported
@@ -83,6 +84,7 @@ local M = {
     -- hook — a native library compiles for a minute), so a background compile is not invisible.
     -- A failure is reported either way. The installer panel shows its own progress, so it is quiet there.
     build_notify = true,
+    build_progress = true,
     -- On the server end of `:connect ssh://`, yank and put go through OSC 52, to the terminal the UI runs
     -- in — the user's clipboard. false leaves the clipboard to Neovim.
     remote_clipboard = "osc52",

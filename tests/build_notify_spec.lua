@@ -24,6 +24,9 @@ local function run(name, hook, opts)
     return seen, result
 end
 
+-- These are the plain messages: the panel (lvim-hud) is off, or a sibling checkout of it would take them over.
+config.build_progress = false
+
 describe("lvim-pack.build: messages")
 
 it("a shell build says it started and that it is done", function()
@@ -52,3 +55,5 @@ it("a quick build (an Ex command, a sync function) says nothing", function()
     eq({}, (run("notify-ex", ":echo")))
     eq({}, (run("notify-sync", function() end)))
 end)
+
+config.build_progress = true
