@@ -333,4 +333,66 @@ function M.ensure()
     end
 end
 
+--- The plugins that carry a build hook and are on disk, sorted by name — what a rebuild can act on.
+---@return table<string, string> dirs  name → its directory
+---@return string[] names
+function M.buildable()
+    local opt_dir = vim.fn.stdpath("data") .. "/site/pack/core/opt/"
+    local dirs, names = {}, {}
+    for name, m in pairs(state.meta) do
+        if m.spec.build then
+            local dir = m.spec.dir or (opt_dir .. name)
+            if vim.fn.isdirectory(dir) == 1 then
+                dirs[name] = dir
+                names[#names + 1] = name
+            end
+        end
+    end
+    table.sort(names)
+    return dirs, names
+end
+
+--- Run the build hooks again, now, whatever the marker says: the named plugins, or every plugin that has one.
+--- One after the other (two cargo builds at once only slow each other down). A success restamps the marker and
+--- clears a remembered missing tool, so the sweep will not redo it.
+---@param names? string[]  nil or empty = all of them
+---@param on_done? fun(report: { built: string[], failed: table<string, string>, unknown: string[] })
+---@return nil
+function M.rebuild(names, on_done)
+    local dirs, all = M.buildable()
+    local report = { built = {}, failed = {}, unknown = {} }
+    local queue = {}
+    if names and #names > 0 then
+        for _, name in ipairs(names) do
+            if dirs[name] then
+                queue[#queue + 1] = name
+            else
+                report.unknown[#report.unknown + 1] = name
+            end
+        end
+    else
+        queue = all
+    end
+    local i = 0
+    local function step()
+        i = i + 1
+        local name = queue[i]
+        if not name then
+            if on_done then
+                on_done(report)
+            end
+            return
+        end
+        M.run(name, state.meta[name].spec.build, dirs[name], function(ok, err)
+            if ok then
+                report.built[#report.built + 1] = name
+            else
+                report.failed[name] = tostring(err)
+            end
+            step()
+        end)
+    end
+    step()
+end
+
 return M

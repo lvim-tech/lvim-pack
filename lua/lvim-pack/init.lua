@@ -597,6 +597,36 @@ local function register_commands()
             vim.notify(msg, #report.held > 0 and vim.log.levels.WARN or vim.log.levels.INFO)
         end)
     end, { nargs = 1, desc = "Mirror the dir= plugins to a server for :connect ssh://" })
+
+    vim.api.nvim_create_user_command("LvimPackBuild", function(cmd)
+        local _, all = build.buildable()
+        local names = cmd.fargs
+        vim.notify(
+            "lvim-pack: rebuilding " .. (#names > 0 and table.concat(names, ", ") or ("all " .. #all .. " plugins with a build hook")) .. "…"
+        )
+        build.rebuild(names, function(report)
+            local failed = vim.tbl_keys(report.failed)
+            table.sort(failed)
+            local parts = { ("%d rebuilt"):format(#report.built) }
+            if #failed > 0 then
+                parts[#parts + 1] = "FAILED: " .. table.concat(failed, ", ")
+            end
+            if #report.unknown > 0 then
+                parts[#parts + 1] = "no build hook: " .. table.concat(report.unknown, ", ")
+            end
+            vim.notify(
+                "lvim-pack: " .. table.concat(parts, "; "),
+                (#failed > 0 or #report.unknown > 0) and vim.log.levels.WARN or vim.log.levels.INFO
+            )
+        end)
+    end, {
+        nargs = "*",
+        complete = function()
+            local _, names = build.buildable()
+            return names
+        end,
+        desc = "Run the build hooks again (every plugin that has one, or the named ones)",
+    })
 end
 
 --- Merge the host's options into the live config, install the defaults that reach for the sibling

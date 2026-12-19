@@ -215,6 +215,13 @@ The fields a spec may carry — the lazy-style shape, read by this loader:
 | `built` | predicate: the build's artefact is present — self-heals a build that stamped but produced nothing |
 | `commit` / `version` / `branch` | what `vim.pack` checks out |
 
+## Rebuilding
+
+`:LvimPackBuild` runs the `build` hooks again, now, whatever the marker says: every plugin that has one, or only the
+ones you name (`:LvimPackBuild lvim-commander lvim-picker`, completed). They run one after the other, a success
+restamps the marker, and one summary says how many were rebuilt and which failed. The same sweep still runs by itself
+after startup for a plugin whose commit changed.
+
 ## Health
 
 `:checkhealth lvim-pack` reports the wiring (`spec`, the seams, the startup stat), how many plugins
