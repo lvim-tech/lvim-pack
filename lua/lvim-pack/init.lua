@@ -28,6 +28,7 @@ local config = require("lvim-pack.config")
 local deps = require("lvim-pack.deps")
 local load = require("lvim-pack.load")
 local help = require("lvim-pack.help")
+local replay = require("lvim-pack.replay")
 local rtp = require("lvim-pack.rtp")
 local state = require("lvim-pack.state")
 
@@ -511,7 +512,15 @@ function M.load()
             end
             vim.defer_fn(function()
                 trace("VeryLazy: fire")
+                -- A plugin loaded here registers read handlers after the file on the command line was read;
+                -- they get that read afterwards (see lvim-pack.replay).
+                local before = replay.snapshot(replay.READ)
                 vim.api.nvim_exec_autocmds("User", { pattern = "VeryLazy", modeline = false })
+                if config.replay ~= false then
+                    for _, event in ipairs(replay.READ) do
+                        replay.since(before, { event }, event == "BufEnter" and { vim.api.nvim_get_current_buf() } or replay.file_buffers())
+                    end
+                end
                 trace("VeryLazy: done")
             end, config.very_lazy_delay)
         end,

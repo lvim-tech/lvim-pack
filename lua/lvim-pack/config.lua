@@ -18,6 +18,7 @@
 ---@field start_time integer|nil  `vim.uv.hrtime()` taken at process start, for `stats()`
 ---@field disabled_builtins string[]  load-guard globals set to 1 before anything loads
 ---@field very_lazy_delay integer  ms after UIEnter before the VeryLazy event fires
+---@field replay boolean  after VeryLazy, give the files already open the read events its plugins registered too late for
 ---@field ensure_builds_delay integer  ms after startup before pending builds are swept
 ---@field build_notify boolean  say when a slow build (shell / async hook) starts and is done; a failure is always reported
 ---@field build_cache "cache"|"tmp"|"plugin"|string  where a shell build's CARGO_TARGET_DIR goes: "cache" = stdpath("cache")/lvim-pack/build/<plugin> (default), "tmp" = $TMPDIR or /tmp, "plugin" = left to the build (its own target/), an absolute path = <path>/<plugin>
@@ -72,6 +73,7 @@ local M = {
     },
 
     very_lazy_delay = 50,
+    replay = true,
     ensure_builds_delay = 1000,
     -- Where a shell build's compile cache goes (CARGO_TARGET_DIR). Not in the plugin: a Rust build
     -- cache is gigabytes, and it is not the plugin's to keep. "cache" survives a reboot; "tmp" keeps the

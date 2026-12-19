@@ -110,6 +110,10 @@ require("lvim-pack").setup({
     },
 
     very_lazy_delay = 50, -- ms after UIEnter before `User VeryLazy` fires
+    -- A plugin loaded on an event, or on VeryLazy, registers its own handlers after the event they were meant
+    -- for: `nvim file` reads the file before the UI is up. They are sent that event afterwards, and only they
+    -- (the older handlers already had it). false turns the VeryLazy replay off.
+    replay = true,
     ensure_builds_delay = 1000, -- ms after startup before pending builds are swept
     -- Where a shell build's compile cache goes (CARGO_TARGET_DIR): "cache" =
     -- stdpath("cache")/lvim-pack/build/<plugin>, "tmp" = $TMPDIR or /tmp, "plugin" = the

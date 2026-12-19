@@ -12,6 +12,7 @@
 ---@module "lvim-pack.load"
 
 local config = require("lvim-pack.config")
+local replay = require("lvim-pack.replay")
 local state = require("lvim-pack.state")
 
 local M = {}
@@ -169,8 +170,15 @@ function M.triggers(name, spec)
             vim.api.nvim_create_autocmd(evt, {
                 pattern = pat,
                 once = true,
-                callback = function()
+                callback = function(args)
+                    -- The handlers the plugin registers while it loads are too late for THIS event (a
+                    -- BufReadPost plugin's own BufReadPost handlers would miss the file that loaded it), so
+                    -- they get it afterwards — and only they: the others already had it.
+                    local before = replay.snapshot({ evt })
                     load("event: " .. entry)
+                    if evt ~= "User" and args.buf and args.buf > 0 then
+                        replay.since(before, { evt }, { args.buf })
+                    end
                 end,
             })
         end
